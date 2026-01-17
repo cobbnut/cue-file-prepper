@@ -43,48 +43,59 @@ class CueParser:
         current_track_number = None
         current_track_title = None
 
-        try:
-            with open(self.cue_file_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
+        # Try multiple encodings to handle CUE files from different sources
+        encodings = ["utf-8", "utf-8-sig", "windows-1252", "latin-1", "cp1252"]
+        file_content = None
 
-                    # Extract TRACK number
-                    # Example: TRACK 02 AUDIO
-                    if line.startswith("TRACK"):
-                        parts = line.split()
-                        current_track_number = parts[1]
-                        current_track_title = None  # Reset for new track
+        for encoding in encodings:
+            try:
+                with open(self.cue_file_path, "r", encoding=encoding) as f:
+                    file_content = f.read()
+                    break  # Successfully read, exit loop
+            except (UnicodeDecodeError, LookupError):
+                continue  # Try next encoding
 
-                    # Extract TITLE (only when we have a track number)
-                    # Example: TITLE "Song Name"
-                    elif line.startswith("TITLE") and current_track_number is not None:
-                        match = re.search(r'"(.*)"', line)
-                        if match:
-                            current_track_title = match.group(1)
+        if file_content is None:
+            raise IOError(f"Could not decode CUE file with any supported encoding: {self.cue_file_path}")
 
-                    # Extract INDEX 01 (track start time)
-                    # Example: INDEX 01 02:34:50
-                    elif line.startswith("INDEX 01") and current_track_number is not None:
-                        match = re.search(r"INDEX 01 (\d+):(\d+):(\d+)", line)
-                        if match:
-                            mm, ss, ff = map(int, match.groups())
+        # Parse all lines from the file content
+        for line in file_content.split("\n"):
+            line = line.strip()
 
-                            # Convert CD frames to decimal seconds
-                            # CD standard: 75 frames per second
-                            t_seconds = mm * 60 + ss + (ff / 75)
+            # Extract TRACK number
+            # Example: TRACK 02 AUDIO
+            if line.startswith("TRACK"):
+                parts = line.split()
+                current_track_number = parts[1]
+                current_track_title = None  # Reset for new track
 
-                            # Use fallback title if none provided
-                            title = current_track_title or f"Track {current_track_number}"
+            # Extract TITLE (only when we have a track number)
+            # Example: TITLE "Song Name"
+            elif line.startswith("TITLE") and current_track_number is not None:
+                match = re.search(r'"(.*)"', line)
+                if match:
+                    current_track_title = match.group(1)
 
-                            # Store track data
-                            self.tracks.append({
-                                "time": t_seconds,
-                                "number": current_track_number,
-                                "title": title
-                            })
+            # Extract INDEX 01 (track start time)
+            # Example: INDEX 01 02:34:50
+            elif line.startswith("INDEX 01") and current_track_number is not None:
+                match = re.search(r"INDEX 01 (\d+):(\d+):(\d+)", line)
+                if match:
+                    mm, ss, ff = map(int, match.groups())
 
-        except IOError as e:
-            raise IOError(f"Error reading CUE file: {e}")
+                    # Convert CD frames to decimal seconds
+                    # CD standard: 75 frames per second
+                    t_seconds = mm * 60 + ss + (ff / 75)
+
+                    # Use fallback title if none provided
+                    title = current_track_title or f"Track {current_track_number}"
+
+                    # Store track data
+                    self.tracks.append({
+                        "time": t_seconds,
+                        "number": current_track_number,
+                        "title": title
+                    })
 
         return self.tracks
 
