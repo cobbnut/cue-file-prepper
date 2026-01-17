@@ -2,13 +2,32 @@
 
 ## Overview
 
-The CUE File Prepper is a single-file Python script that parses CUE sheet metadata and converts it into audio label files. The design prioritizes simplicity and reliability for batch processing audio metadata.
+The CUE File Prepper provides both CLI and GUI interfaces for converting CUE sheet metadata into audio label files. The architecture separates parsing logic from user interfaces for maintainability and reusability.
 
 ## Architecture
 
-### Single-Pass Parser
+### Modular Design
 
-The script uses a line-by-line state machine approach:
+The project is organized into three main components:
+
+1. **cue_parser.py**: Core parsing module
+   - `CueParser` class encapsulates all CUE file processing logic
+   - Reusable across CLI and GUI interfaces
+   - Provides `parse()` and `write_labels()` methods
+
+2. **Prep__CUE_file**: CLI interface
+   - Command-line tool for batch processing
+   - Uses CueParser module
+   - Configured via hardcoded variables at top of file
+
+3. **gui.py**: PySide6 GUI interface
+   - User-friendly drag-and-drop application
+   - Real-time file processing and display
+   - Displays parsed tracks in table format
+
+### CueParser: Single-Pass State Machine
+
+The parser uses a line-by-line state machine approach:
 
 1. **State Variables**:
    - `current_track_number`: Tracks the TRACK number being parsed
@@ -39,34 +58,50 @@ Output Label File (tab-separated format)
 
 ## Key Components
 
-### Configuration Section (Lines 4-10)
+### CueParser Class (cue_parser.py)
 
-User-configurable parameters:
-- `folder`: Directory path containing CUE file
-- `filename`: Base filename (extension added automatically)
+**Public Methods**:
+- `parse()`: Parse CUE file and return list of track dictionaries
+- `write_labels(output_path)`: Write tracks to label file
+- `get_tracks()`: Get parsed tracks without re-parsing
 
-### Parsing Logic (Lines 19-51)
+**Parsing Patterns**:
 
-**TRACK pattern** (Line 24-27):
+**TRACK pattern**:
 - Detects: `TRACK <number> AUDIO`
 - Extracts track number from second element
 
-**TITLE pattern** (Line 30-34):
+**TITLE pattern**:
 - Detects: `TITLE "<text>"`
 - Uses regex to extract quoted string content
 - Only processed when `current_track_number` is set
 
-**INDEX pattern** (Line 37-51):
+**INDEX pattern**:
 - Detects: `INDEX 01 mm:ss:ff`
 - Extracts milliseconds, seconds, and frames
 - Converts to decimal seconds: `mm * 60 + ss + (ff / 75)`
 - Creates track dictionary with time, number, and title
 
-### Output Generation (Lines 53-55)
+### GUI Application (gui.py)
 
-- Iterates through parsed tracks
-- Formats as tab-separated: `{time:.3f}\t{number} {title}`
-- Writes to label file with UTF-8 encoding
+**Key Classes**:
+- `DropZone`: Custom QFrame that accepts drag-and-drop files
+- `CueProcessorApp`: Main application window
+
+**Features**:
+- Drag-and-drop CUE file onto window
+- Validates file extension (.cue)
+- Displays parsed tracks in QTableWidget
+- Shows current file path
+- Save button writes label file to same directory as CUE file
+- Visual feedback (green border when file loaded)
+- Clear button to reset UI
+
+### CLI Interface (Prep__CUE_file)
+
+- Hardcoded configuration for batch processing
+- Uses CueParser class
+- Error handling with try/except blocks
 
 ## CD Frame Conversion
 
@@ -79,20 +114,24 @@ Example: `02:34:50` → `2 * 60 + 34 + 50/75` → `154.667 seconds`
 
 ## Error Handling
 
-Current implementation assumes:
-- Well-formed CUE file with valid syntax
-- Files exist and are readable/writable
-- All regex patterns match expected CUE format
+**CueParser Module**:
+- FileNotFoundError: Raised if CUE file doesn't exist
+- IOError: Raised for file read/write failures
+- ValueError: Raised if write_labels() called before parse()
 
-Potential improvements for robustness:
-- Try/except for file operations
-- Fallback handling for missing TITLE entries (currently implemented at line 44)
-- Validation of track number sequencing
+**GUI Application**:
+- File extension validation (only .cue files)
+- Try/except blocks for parsing and writing operations
+- User-friendly error dialogs
+- Graceful fallback for missing track titles
 
 ## Design Rationale
 
-- **Single file**: No external dependencies, easy to distribute
+- **Modular architecture**: Separates concerns, enables reuse
+- **Class-based parser**: Clear API and error handling
 - **Regex-based parsing**: Flexible and simple for CUE format
 - **State machine**: Efficient single-pass processing
 - **Direct file I/O**: Minimal memory footprint for large files
-- **Hardcoded config**: Simplicity for one-off audio prep tasks
+- **PySide6 GUI**: Cross-platform, professional appearance
+- **Drag-and-drop**: Intuitive UX for file processing
+- **Backward compatible**: CLI still available for batch workflows

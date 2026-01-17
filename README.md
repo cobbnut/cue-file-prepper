@@ -1,6 +1,6 @@
 # CUE File Prepper
 
-A utility for converting CUE sheet metadata into audio label files for use with audio editing software.
+A utility for converting CUE sheet metadata into audio label files for use with audio editing software. Provides both GUI and CLI interfaces.
 
 ## Purpose
 
@@ -32,10 +32,28 @@ Example:
 
 ## Usage
 
-1. Edit the script to configure:
+### GUI (Recommended)
+
+**Requirements**: PySide6
+
+```bash
+pip install PySide6
+python gui.py
+```
+
+**Workflow**:
+1. Drag and drop a `.cue` file onto the application window
+2. The app parses the file and displays all tracks in a table
+3. Click "Save Label File" to generate the label file in the same directory
+4. Success dialog shows the output path
+5. Click "Clear" to process another file
+
+### CLI (Batch Processing)
+
+1. Edit `Prep__CUE_file` to configure:
    - `folder`: Path to the directory containing your CUE file
    - `filename`: Base filename without extension
-2. Run the script: `python Prep__CUE_file`
+2. Run: `python Prep__CUE_file`
 3. The label file will be generated in the same directory as the CUE file
 
 ## Requirements
