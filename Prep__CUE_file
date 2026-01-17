@@ -1,0 +1,57 @@
+import os
+import re
+
+# -------- USER CONFIG --------
+folder = r"I:\Tim\Downloads\_Deploy\_1 Finished\music\4 Non Blondes - Discography (1992-1995) [EAC-FLAC]\1995 - Misty Mountain Hop (7567-85599-2) [CDS]"
+filename = "4 Non Blondes - Misty Mountain Hop (7567-85599-2)"
+
+cue_filename = filename + ".cue"
+labels_filename = filename + ".txt"
+# --------------------------------
+
+cue_path = os.path.join(folder, cue_filename)
+labels_path = os.path.join(folder, labels_filename)
+
+tracks = []
+current_track_number = None
+current_track_title = None
+
+with open(cue_path, "r", encoding="utf-8") as f:
+    for line in f:
+        line = line.strip()
+
+        # Example: TRACK 02 AUDIO
+        if line.startswith("TRACK"):
+            parts = line.split()
+            current_track_number = parts[1]
+            current_track_title = None  # will be set when TITLE appears
+
+        # Example: TITLE "Song Name"
+        elif line.startswith("TITLE") and current_track_number is not None:
+            # Extract text inside quotes
+            m = re.search(r'"(.*)"', line)
+            if m:
+                current_track_title = m.group(1)
+
+        # Example: INDEX 01 mm:ss:ff
+        elif line.startswith("INDEX 01") and current_track_number is not None:
+            m = re.search(r'INDEX 01 (\d+):(\d+):(\d+)', line)
+            if m:
+                mm, ss, ff = map(int, m.groups())
+                t_seconds = mm * 60 + ss + (ff / 75)
+
+                # Fallback if no TITLE found yet (rare)
+                title = current_track_title or f"Track {current_track_number}"
+
+                # Store result
+                tracks.append({
+                    "time": t_seconds,
+                    "number": current_track_number,
+                    "title": title
+                })
+
+with open(labels_path, "w", encoding="utf-8") as out:
+    for t in tracks:
+        out.write(f"{t['time']:.3f}\t{t['number']} {t['title']}\n")
+
+print(f"Done. Labels written to: {labels_path}")
